@@ -1,0 +1,515 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Loa Agent Lite · 架构总览</title>
+<style>
+  :root {
+    --bg: #f6f7f9;
+    --panel: #ffffff;
+    --text: #1f2430;
+    --muted: #667085;
+    --border: #e4e7ec;
+    --accent: #2563eb;
+    --accent-soft: #eff4ff;
+    --code-bg: #f2f4f7;
+    --shadow: 0 1px 3px rgba(16, 24, 40, .06);
+  }
+  [data-theme="dark"] {
+    --bg: #0f1115;
+    --panel: #171a21;
+    --text: #e6e8ee;
+    --muted: #98a2b3;
+    --border: #2a2f3a;
+    --accent: #6ea8fe;
+    --accent-soft: #1b2740;
+    --code-bg: #20242e;
+    --shadow: 0 1px 3px rgba(0, 0, 0, .4);
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC",
+      "Segoe UI", "Microsoft YaHei", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.75;
+  }
+  header {
+    position: sticky; top: 0; z-index: 20;
+    display: flex; align-items: center; gap: 16px;
+    padding: 14px 28px;
+    background: var(--panel);
+    border-bottom: 1px solid var(--border);
+  }
+  header h1 { font-size: 17px; margin: 0; font-weight: 650; }
+  header .sub { color: var(--muted); font-size: 13px; }
+  header .spacer { flex: 1; }
+  #themeToggle {
+    border: 1px solid var(--border); background: var(--panel); color: var(--text);
+    border-radius: 8px; padding: 6px 12px; cursor: pointer; font-size: 13px;
+  }
+  #themeToggle:hover { border-color: var(--accent); }
+  .layout { display: flex; max-width: 1280px; margin: 0 auto; }
+  nav {
+    position: sticky; top: 58px; align-self: flex-start;
+    width: 230px; flex-shrink: 0; padding: 24px 16px;
+    height: calc(100vh - 58px); overflow-y: auto;
+  }
+  nav a {
+    display: block; padding: 6px 12px; margin: 2px 0;
+    color: var(--muted); text-decoration: none; font-size: 13.5px;
+    border-radius: 8px; border-left: 2px solid transparent;
+  }
+  nav a:hover { color: var(--text); background: var(--accent-soft); }
+  nav a.active { color: var(--accent); border-left-color: var(--accent); background: var(--accent-soft); }
+  nav .group { margin: 14px 12px 4px; font-size: 11px; letter-spacing: .08em; color: var(--muted); text-transform: uppercase; }
+  main { flex: 1; min-width: 0; padding: 24px 36px 80px; }
+  section {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 14px;
+    padding: 26px 30px; margin-bottom: 26px; box-shadow: var(--shadow);
+  }
+  section h2 { margin: 0 0 14px; font-size: 20px; font-weight: 650; }
+  section h3 { margin: 22px 0 8px; font-size: 15px; }
+  section p { margin: 10px 0; }
+  section ul, section ol { margin: 8px 0; padding-left: 22px; }
+  li { margin: 4px 0; }
+  code {
+    background: var(--code-bg); border-radius: 6px; padding: 2px 6px;
+    font-family: "SF Mono", ui-monospace, Menlo, Consolas, monospace; font-size: 12.5px;
+  }
+  .path { color: var(--accent); }
+  table { border-collapse: collapse; width: 100%; margin: 14px 0; font-size: 13.5px; }
+  th, td { border: 1px solid var(--border); padding: 8px 12px; text-align: left; vertical-align: top; }
+  th { background: var(--code-bg); font-weight: 600; }
+  .mermaid {
+    display: flex; justify-content: flex-start;
+    background: var(--code-bg); border-radius: 10px;
+    padding: 24px; margin: 16px 0; overflow-x: auto;
+  }
+  .mermaid svg { max-width: none; flex-shrink: 0; }
+  .mermaid .nodeLabel, .mermaid .edgeLabel, .mermaid .messageText { font-size: 17px !important; }
+  .hint { font-size: 12px; color: var(--muted); margin: -8px 0 12px; }
+  .tag {
+    display: inline-block; font-size: 11.5px; color: var(--accent);
+    background: var(--accent-soft); border-radius: 20px; padding: 2px 10px;
+    margin-right: 6px; font-weight: 600;
+  }
+  .note {
+    border-left: 3px solid var(--accent); background: var(--accent-soft);
+    padding: 10px 16px; border-radius: 0 8px 8px 0; margin: 14px 0; font-size: 13.5px;
+  }
+  @media (max-width: 900px) {
+    nav { display: none; }
+    main { padding: 18px; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Loa Agent Lite · 架构总览</h1>
+  <span class="sub">Bun + Mastra 直播 Agent 服务</span>
+  <span class="spacer"></span>
+  <button id="themeToggle">🌙 深色</button>
+</header>
+
+<div class="layout">
+<nav>
+  <div class="group">Overview</div>
+  <a href="#intro">系统定位</a>
+  <a href="#arch">全景架构</a>
+  <a href="#deploy">部署拓扑</a>
+  <a href="#packages">包依赖分层</a>
+  <div class="group">核心时序</div>
+  <a href="#seq-ws">① WebSocket 聊天</a>
+  <a href="#seq-im">② 内网 IM 异步链路</a>
+  <a href="#seq-pk">③ PK 对战</a>
+  <a href="#seq-recap">④ 每日直播复盘</a>
+  <div class="group">Reference</div>
+  <a href="#data">数据存储</a>
+  <a href="#decisions">关键设计决策</a>
+  <a href="#reading">深入阅读路径</a>
+</nav>
+
+<main>
+
+<section id="intro">
+  <h2>系统定位</h2>
+  <p>
+    <span class="tag">实时对话</span><span class="tag">直播 PK</span><span class="tag">每日复盘</span><span class="tag">长期记忆</span>
+  </p>
+  <p>为 TikTok 主播提供 AI 直播经理 <strong>"Leo"</strong> 的后端服务。主播在 LOA App 里和 Leo 聊天：约 PK 对战、咨询直播运营、查看每日复盘报告。技术栈为 <strong>Bun + Mastra + Postgres + Redis + RabbitMQ</strong> 的 monorepo。</p>
+  <p>系统只有 <strong>两个可运行进程</strong>：<code>realtime-gateway</code>（多实例无状态边缘）和 <code>worker</code>（单实例后台批处理），共享六个分层 package。</p>
+</section>
+
+<section id="arch">
+  <h2>全景架构</h2>
+  <p>gateway 与 worker 复用同一份 packages：Leo 聊天逻辑只有一份（<code>ChatProtocolHandler</code>），WS 直连与 IM 异步两条入口都调用它；worker 产生的事件（PK 状态、复盘就绪）通过 <strong>Redis pub/sub</strong> 扇出到所有 gateway 实例，再推给在线客户端。</p>
+  <p class="hint">提示：图按自然尺寸渲染，超出屏幕可横向滚动。包内部代码分层见「包依赖分层」一节。</p>
+  <h3>实时链路（gateway ×N）</h3>
+  <pre class="mermaid">
+flowchart LR
+  APP["LOA App 客户端"]
+  MS["message-service"]
+  BE["LOA 后端 API"]
+  LLM["LLM&lt;br/&gt;Bedrock / AtlasCloud"]
+  MEM0["Mem0"]
+  PG[("PostgreSQL&lt;br/&gt;业务库")]
+  RD[("Redis")]
+
+  subgraph GW["realtime-gateway ×N（无状态）"]
+    GWWS["WS 边缘 + HTTP API"]
+    GWCH["ChatProtocolHandler&lt;br/&gt;聊天主流程"]
+    GWIM["IM processor&lt;br/&gt;inbox/outbox"]
+    GWWS --> GWCH
+    GWIM --> GWCH
+  end
+
+  APP -->|"WSS + HTTP"| GWWS
+  MS <-->|"内网 IM: 受理 / 出站"| GWIM
+  GWWS -->|"token / PK / profile"| BE
+  GWCH -->|"Leo Agent"| LLM
+  GWCH -->|"creator_memory_search"| MEM0
+  GWCH --> PG
+  GWIM --> PG
+  GWWS <-->|"session lock / 事件 fanout / 踢设备"| RD
+  </pre>
+  <h3>后台批处理链路（worker ×1）</h3>
+  <pre class="mermaid">
+flowchart LR
+  BE["LOA 后端 API"]
+  MQ[("RabbitMQ")]
+  LLM["LLM&lt;br/&gt;Bedrock / AtlasCloud"]
+  ODS[("复盘源库&lt;br/&gt;ODS")]
+  PG[("PostgreSQL&lt;br/&gt;业务库")]
+  RD[("Redis")]
+  OSS["OSS (TOS)"]
+  MEM0["Mem0"]
+  FS["飞书"]
+  GW["realtime-gateway&lt;br/&gt;（fanout 给在线客户端）"]
+
+  subgraph WK["worker ×1"]
+    WKPK["PK MQ consumer"]
+    WKUL["生命周期 consumer"]
+    WKRC["复盘调度器"]
+    WKMN["维护 / 告警"]
+  end
+
+  BE -->|"PK callback / 生命周期事件"| MQ
+  MQ --> WKPK
+  MQ --> WKUL
+  WKRC -->|"recap Agent"| LLM
+  WKRC --> ODS
+  WKRC --> PG
+  WKUL --> PG
+  WKRC --> OSS
+  WKRC -->|"复盘通知"| MQ
+  WKRC --> MEM0
+  WKMN --> FS
+  WKPK -->|"publish PK 状态"| RD
+  WKRC -->|"publish 复盘就绪"| RD
+  RD -.->|"事件 fanout"| GW
+  MQ -->|"复盘通知"| BE
+  </pre>
+</section>
+
+<section id="deploy">
+  <h2>部署拓扑</h2>
+  <p>gateway 横向多实例（用户可连任意一台）；worker 全环境<strong>唯一</strong>，避免复盘重复调度。生产部署只通过 GitHub Actions <code>Deploy Production</code> 手动触发，<code>main</code> 分支自动发 prerelease 到测试环境。</p>
+  <pre class="mermaid">
+flowchart TB
+  subgraph PROD["生产环境"]
+    PA["prod-a&lt;br/&gt;gateway + worker（唯一 worker 节点）"]
+    PB["prod-b&lt;br/&gt;gateway only"]
+  end
+  subgraph TEST["测试环境 loa-test"]
+    TG1["loa-agent-gateway&lt;br/&gt;test-host:18765"]
+    TG2["loa-agent-gateway-b&lt;br/&gt;test-host:18766"]
+    TW["loa-agent-worker"]
+  end
+  GH["GitHub Actions"] -->|"main push → prerelease 自动部署"| TEST
+  GH -->|"vX.Y.Z tag + 手动触发"| PROD
+  </pre>
+  <table>
+    <tr><th></th><th>realtime-gateway</th><th>worker</th></tr>
+    <tr><td>部署</td><td>多实例（prod-a / prod-b 都跑）</td><td>单实例（只有 prod-a）</td></tr>
+    <tr><td>职责</td><td>面向连接：WS、IM 受理、跑聊天 Agent</td><td>面向批处理：MQ 消费、定时复盘、记忆维护、告警</td></tr>
+    <tr><td>入口</td><td><code>apps/realtime-gateway/src/server.ts</code></td><td><code>apps/worker/src/main.ts</code></td></tr>
+  </table>
+</section>
+
+<section id="packages">
+  <h2>包依赖分层</h2>
+  <p>依赖单向无环。<code>domain</code> 定义 repository 接口，<code>infra</code> 实现；<code>prompting</code> 与 <code>i18n</code> 独立，任何层可引用。</p>
+  <pre class="mermaid">
+flowchart LR
+  subgraph APPS["apps/"]
+    GW["realtime-gateway"]
+    WK["worker"]
+    UI["chat-ui"]
+  end
+  subgraph PKGS["packages/"]
+    AR["agent-runtime&lt;br/&gt;Mastra Agent · tools · memory · RAG"]
+    DM["domain&lt;br/&gt;纯业务逻辑，无 IO"]
+    INF["infra&lt;br/&gt;DB / Redis / MQ / HTTP"]
+    CT["contracts&lt;br/&gt;zod 契约"]
+    PR["prompting"]
+    I18N["i18n"]
+  end
+  GW --> AR
+  WK --> AR
+  AR --> DM
+  AR --> INF
+  DM --> CT
+  INF --> CT
+  GW --> PR
+  GW --> I18N
+  AR --> PR
+  AR --> I18N
+  INF --> DM
+  </pre>
+</section>
+
+<section id="seq-ws">
+  <h2>时序 ① WebSocket 聊天（同步主链路）</h2>
+  <p>要点：全程 <strong>Redis session lock 串行</strong>；每条消息幂等；safety / 边界 / 语言判断走本地规则不过模型；模型故障时落一条本地化兜底回复，不静默。</p>
+  <pre class="mermaid">
+sequenceDiagram
+  autonumber
+  participant C as 主播 App
+  participant G as Gateway
+  participant R as Redis
+  participant DB as Postgres
+  participant L as Leo Agent (Mastra)
+  participant X as LOA 后端 / LLM
+
+  C->>G: WSS /ws?token&device_id
+  G->>X: token validate
+  X-->>G: guid
+  G->>R: publish device_connected（其他实例踢掉同 device 旧连接）
+  C->>G: chat.send
+  G->>R: 获取 session lock（hostGuid + sessionId）
+  G->>G: safety / 边界 / 语言判断（本地规则）
+  G->>DB: 落 user 消息（幂等）
+  G->>G: 拼上下文块（语言 / profile / PK 态 / 近期对话 / 卡片）
+  G->>DB: audit: agent_run 开始
+  G->>L: runLeoAgent（最多 6 步 tool loop）
+  L->>X: 工具调用 / 模型请求
+  X-->>L: 结果
+  L-->>G: 回复文本
+  G-->>C: broadcast: user 帧 + progress 帧 + assistant 帧
+  G->>DB: 落 assistant 消息 + audit 完成
+  G->>R: 释放 lock
+  </pre>
+</section>
+
+<section id="seq-im">
+  <h2>时序 ② 内网 IM（异步主链路，App 内真实聊天入口）</h2>
+  <p>要点：<strong>inbox/outbox 事务表 + lease 认领</strong>，gateway 重启不丢消息；<code>tenantId + mid</code> 幂等，按 <code>cid + msgSeq</code> 保序；IM 第一阶段禁止 PK 写操作（不透传用户 token）。</p>
+  <pre class="mermaid">
+sequenceDiagram
+  autonumber
+  participant MS as message-service
+  participant G as Gateway (IM processor)
+  participant DB as Postgres inbox/outbox
+  participant L as Leo Agent
+  participant BE as LOA 后端
+
+  MS->>G: POST /agent/v1/internal/message/send（HMAC）
+  G->>DB: 写 inbox（tenantId+mid 幂等）
+  G-->>MS: 202 受理成功（立即返回）
+  Note over G: processor 250ms 轮询 / wake()
+  G->>DB: claim inbox（lease + 心跳续租）
+  G->>BE: 首条消息时补载 profile
+  G->>L: 按 cid+msgSeq 顺序跑 Agent（allowPkOperations=false）
+  L-->>G: assistant 文本
+  G->>DB: 完成 inbox + 写 outbox
+  G->>MS: 出站: 发送 API（@loa_agent token + HMAC，幂等重试）
+  G->>DB: 标记已发送（失败指数退避 / 死信）
+  </pre>
+</section>
+
+<section id="seq-pk">
+  <h2>时序 ③ PK 对战（HTTP 出站 + MQ 回事件 + Redis 扇出）</h2>
+  <p>要点：创建 / 取消走 <strong>HTTP 同步</strong>，结果事件走 <strong>MQ 异步</strong>；跨实例广播靠 Redis channel，不关心用户连在哪台 gateway。</p>
+  <pre class="mermaid">
+sequenceDiagram
+  autonumber
+  participant C as 主播 App
+  participant G as Gateway
+  participant L as Leo Agent
+  participant BE as LOA 后端
+  participant MQ as RabbitMQ
+  participant W as Worker
+  participant R as Redis
+
+  C->>G: chat.send "帮我约明晚 8 点 PK"
+  G->>L: runLeoAgent
+  L->>BE: pk_create_invitation → HTTP createOneOrUpdate（HMAC 签名）
+  BE-->>L: 200 invitationGuid
+  L-->>G: 回复 + 卡片
+  G-->>C: broadcast assistant 帧 + 卡片
+  Note over BE: 后端异步匹配
+  BE->>MQ: user.pk.invitation.response.{guid}&lt;br/&gt;（matched / recommend / no_result）
+  MQ->>W: pk-event-consumer 消费
+  W->>W: 去重（pk_processed_events）+ 更新 pk_runtime_states
+  W->>R: publish loa.pk.state.updated
+  R-->>G: 所有 gateway 实例收到
+  G-->>C: broadcast pk.state.updated + 匹配卡片
+  </pre>
+</section>
+
+<section id="seq-recap">
+  <h2>时序 ④ 每日直播复盘（worker 定时批处理）</h2>
+  <p>要点：按每个用户 profile 的 <code>timezone</code> 判断触发时间；HTML objectKey <strong>先落库再发 MQ 通知</strong>，任何一步失败留下一轮重试；<code>chat.send</code> 同步路径绝不查复盘源库。</p>
+  <pre class="mermaid">
+sequenceDiagram
+  autonumber
+  participant W as Worker 调度器（60s 轮询，防重入）
+  participant ODS as 复盘源库（只读 ODS）
+  participant RA as Recap Agent（LLM）
+  participant DB as 业务库
+  participant OSS as OSS (TOS)
+  participant MQ as RabbitMQ
+  participant BE as LOA 后端
+  participant R as Redis
+  participant G as Gateway
+
+  W->>W: 按用户 profile timezone 判断到点（如本地 00:30）
+  W->>ODS: 聚合 ods_tiktok_live_event_detail
+  W->>RA: 生成战报（按 profile 语言）
+  RA-->>W: 报告文档
+  W->>DB: 落 loa_live_recap_reports
+  W->>OSS: 上传 report.html
+  W->>DB: 记录 objectKey（先落库再通知）
+  W->>MQ: user.live.recap.notification.create
+  MQ->>BE: 后端持久化 + 推送客户端
+  W->>R: publish loa.live_recap.report.ready
+  R-->>G: fanout 到所有 gateway
+  G-->>G: 在线主播收到复盘卡片
+  W->>W: （可选）写 Mem0 compact 记忆 / 粉丝雷达
+  </pre>
+</section>
+
+<section id="data">
+  <h2>数据存储</h2>
+  <table>
+    <tr><th>存储</th><th>内容</th></tr>
+    <tr><td><strong>Postgres 业务库</strong><br><code>DATABASE_URL</code></td><td>21 张 <code>loa_*</code> 表（可用 <code>LOA_DB_TABLE_PREFIX</code> 加环境前缀）：聊天事件流、卡片、session、agent 审计、PK 状态 / 事件去重、复盘报告、IM inbox/outbox、memory 投影 ledger、Mastra 记忆 fallback</td></tr>
+    <tr><td><strong>复盘源库</strong><br><code>LIVE_RECAP_DATABASE_URL</code></td><td>独立 schema（<code>LIVE_RECAP_SCHEMA</code>），只读 <code>ods_tiktok_live_event_detail</code>；粉丝雷达报告写回同 schema。<strong>必须与业务库分开</strong></td></tr>
+    <tr><td><strong>Redis</strong></td><td>session lock、PK / 复盘 pub-sub、gateway control（踢设备）、临时缓存</td></tr>
+    <tr><td><strong>RabbitMQ</strong></td><td>PK callback（topic）、复盘通知（direct）、用户生命周期（topic）</td></tr>
+    <tr><td><strong>Mem0</strong></td><td>长期记忆（可选；关闭时回退 Mastra PG memory，短期上下文始终来自业务聊天历史）</td></tr>
+  </table>
+</section>
+
+<section id="decisions">
+  <h2>关键设计决策</h2>
+  <ol>
+    <li><strong>无状态 gateway + Redis 协调</strong>：session 串行靠 Redis lock，跨实例踢设备 / 广播靠 pub/sub，任意实例挂掉不影响消息可靠性（IM 走 PG 队列）。</li>
+    <li><strong>同步路径绝不碰慢资源</strong>：<code>chat.send</code> 不查复盘源库（复盘定时预生成）；IM 受理即返回，Agent 异步跑。</li>
+    <li><strong>审计先行</strong>：每次 Agent run 开始先落 <code>loa_agent_runs</code>，工具调用逐条落 <code>loa_agent_tool_calls</code>，worker 轮询失败记录发飞书告警。</li>
+    <li><strong>删号清理 MQ 驱动</strong>：<code>user.delete</code> 事件 → 清 memory（Mem0 + Mastra 双清）、IM 会话、复盘 HTML、粉丝雷达，lease / fence 防止删除期间又写入。</li>
+    <li><strong>契约先行</strong>：WS frame、MQ payload、内网 API 都有 <code>docs/</code> 文档 + zod 契约，并有脚本校验文档与代码一致（<code>check-client-protocol-docs</code> 等）。</li>
+  </ol>
+</section>
+
+<section id="reading">
+  <h2>深入阅读路径</h2>
+  <p>建议按以下顺序（代码量从大到小、价值从高到低）：</p>
+  <ol>
+    <li><code class="path">apps/realtime-gateway/src/chat/handler.ts</code> — 一次聊天的完整生命周期（2517 行，全项目核心）</li>
+    <li><code class="path">packages/contracts/src/chat.ts</code> + <code class="path">docs/client-protocol/</code> — WS 帧协议</li>
+    <li><code class="path">packages/prompting/prompts/agents/leo/system.prompt.md</code> — Leo 行为边界与 PK 工具策略</li>
+    <li><code class="path">packages/infra/src/db/tables.ts</code> — 全部数据表定义</li>
+    <li><code class="path">apps/worker/src/jobs/live-recap-scheduler.ts</code> — 复盘调度</li>
+    <li><code class="path">packages/agent-runtime/src/agents/router.agent.ts</code> — Leo Agent 装配与记忆切换</li>
+  </ol>
+  <div class="note">常用验证：<code>bun run check</code>（类型）、<code>bun test</code>（单测）、<code>bun run smoke:chatui</code>、<code>bun run smoke:dual-gateway</code>。配置以 <code>.env.example</code> 为准，它是事实上的运维文档。</div>
+</section>
+
+</main>
+</div>
+
+<script src="./vendor/mermaid.min.js"></script>
+<script>
+(async () => {
+  if (!window.mermaid) {
+    // Local vendored copy missing (e.g. page copied alone): fall back to CDN.
+    await new Promise((resolve, reject) => {
+      const s = document.createElement('script');
+      s.src = 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js';
+      s.onload = resolve;
+      s.onerror = reject;
+      document.head.appendChild(s);
+    }).catch(() => undefined);
+  }
+  const mermaid = window.mermaid;
+  if (!mermaid) {
+    document.querySelectorAll('pre.mermaid').forEach((el) => {
+      el.textContent = 'Mermaid failed to load (no local vendor copy and CDN unreachable).';
+    });
+    return;
+  }
+
+const mermaidEls = [...document.querySelectorAll('pre.mermaid')];
+const sources = new Map(mermaidEls.map((el) => [el, el.textContent]));
+
+async function renderDiagrams(theme) {
+  mermaid.initialize({
+    startOnLoad: false,
+    theme,
+    securityLevel: 'loose',
+    themeVariables: { fontSize: '17px' },
+    flowchart: { useMaxWidth: false, htmlLabels: true, nodeSpacing: 50, rankSpacing: 60 },
+    sequence: { useMaxWidth: false, actorFontSize: 16, messageFontSize: 15, noteFontSize: 14 },
+  });
+  // Render one by one: batch runs can collide on generated SVG ids, and a
+  // single failure should not take down the remaining diagrams.
+  for (const [el, src] of sources) {
+    el.removeAttribute('data-processed');
+    el.textContent = src;
+    try {
+      await mermaid.run({ nodes: [el] });
+    } catch (error) {
+      console.error('mermaid render failed', error);
+      el.textContent = `Diagram render failed: ${error instanceof Error ? error.message : String(error)}`;
+    }
+  }
+}
+
+const root = document.documentElement;
+const toggle = document.getElementById('themeToggle');
+const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+let theme = prefersDark ? 'dark' : 'light';
+
+async function applyTheme(next) {
+  theme = next;
+  root.dataset.theme = theme;
+  toggle.textContent = theme === 'dark' ? '☀️ 浅色' : '🌙 深色';
+  await renderDiagrams(theme === 'dark' ? 'dark' : 'default');
+}
+
+toggle.addEventListener('click', () => { void applyTheme(theme === 'dark' ? 'light' : 'dark'); });
+await applyTheme(theme);
+document.documentElement.dataset.rendered = 'done';
+
+// Scrollspy
+const links = [...document.querySelectorAll('nav a')];
+const sections = links.map((a) => document.querySelector(a.getAttribute('href')));
+const spy = new IntersectionObserver((entries) => {
+  for (const entry of entries) {
+    if (!entry.isIntersecting) continue;
+    const idx = sections.indexOf(entry.target);
+    links.forEach((a, i) => a.classList.toggle('active', i === idx));
+  }
+}, { rootMargin: '-20% 0px -70% 0px' });
+sections.forEach((s) => s && spy.observe(s));
+})();
+</script>
+
+</body>
+</html>
